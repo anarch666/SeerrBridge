@@ -799,6 +799,7 @@ const config = ref({
   rd_client_secret: '',
   rd_access_token: '',
   rd_refresh_token: '',
+  torbox_api_key: '',
   
   // Overseerr
   overseerr_base: '',
@@ -1621,6 +1622,7 @@ const completeSetup = async () => {
 
 const getConfigDescription = (key) => {
   const descriptions = {
+    torbox_api_key: 'TorBox API Key',
     rd_client_id: 'Real-Debrid Client ID',
     rd_client_secret: 'Real-Debrid Client Secret',
     rd_access_token: 'Real-Debrid Access Token',

@@ -219,6 +219,17 @@ async def initialize_browser():
                     localStorage.setItem('rd:refreshToken', '"{RD_REFRESH_TOKEN}"');
                 """)
                 logger.info("Set Real-Debrid credentials in local storage.")
+
+                # Also inject TorBox credentials if configured
+                try:
+                    from seerr.config import TORBOX_API_KEY
+                    if TORBOX_API_KEY:
+                        driver.execute_script(f"""
+                            localStorage.setItem('tb:apiKey', '{TORBOX_API_KEY}');
+                        """)
+                        logger.info("Set TorBox credentials in local storage.")
+                except Exception as tb_err:
+                    logger.debug(f"TorBox credential injection skipped: {tb_err}")
                 # Refresh the page to apply the local storage values
                 driver.refresh()
                 login(driver)

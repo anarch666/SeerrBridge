@@ -197,6 +197,60 @@
             </div>
           </div>
 
+          <!-- TorBox Configuration -->
+          <div class="space-y-3 sm:space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-3">
+              <h3 class="text-base sm:text-lg font-medium text-foreground">TorBox</h3>
+              <div class="flex items-center space-x-2 sm:space-x-3">
+                <div class="flex items-center space-x-1.5 sm:space-x-2">
+                  <div :class="[
+                    'w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full',
+                    configStatus.torbox_api_key ? 'bg-green-500' : 'bg-red-500'
+                  ]"></div>
+                  <span class="text-[10px] sm:text-xs text-muted-foreground whitespace-nowrap">
+                    {{ configStatus.torbox_api_key ? 'Configured' : 'Not Configured' }}
+                  </span>
+                </div>
+                <button 
+                  @click="saveSection('torbox')"
+                  :disabled="pendingSections.torbox || !hasSectionChanges('torbox')"
+                  :class="[
+                    'px-2 sm:px-3 py-1 text-[10px] sm:text-xs rounded transition-colors flex items-center gap-1',
+                    hasSectionChanges('torbox') 
+                      ? 'bg-primary text-primary-foreground hover:bg-primary/90' 
+                      : 'bg-muted text-muted-foreground cursor-not-allowed'
+                  ]"
+                >
+                  <AppIcon 
+                    :icon="pendingSections.torbox ? 'lucide:loader-2' : 'lucide:save'" 
+                    size="10" 
+                    class="sm:w-3 sm:h-3"
+                    :class="{ 'animate-spin': pendingSections.torbox }"
+                  />
+                  {{ pendingSections.torbox ? 'Saving...' : 'Save' }}
+                </button>
+              </div>
+            </div>
+            
+            <div class="grid grid-cols-1 gap-3 sm:gap-4">
+              <div>
+                <label class="block text-xs sm:text-sm font-medium text-foreground mb-1.5 sm:mb-2">API Key</label>
+                <input
+                  v-model="config.torbox_api_key"
+                  type="text"
+                  :placeholder="configStatus.torbox_api_key ? 'API Key is configured (enter new value to update)' : 'Enter your TorBox API Key'"
+                  :class="[
+                    'w-full px-3 py-2 text-xs sm:text-sm glass-input rounded-lg',
+                    config.torbox_api_key && config.torbox_api_key.includes('*') ? 'font-mono' : ''
+                  ]"
+                />
+                <p class="mt-1 text-[10px] sm:text-xs text-muted-foreground">
+                  Get your API key from <a href="https://torbox.app/settings" target="_blank" class="text-primary hover:underline">torbox.app/settings</a>
+                </p>
+              </div>
+            </div>
+          </div>
+
           <!-- Overseerr Configuration -->
           <div class="space-y-3 sm:space-y-4 pt-3 sm:pt-4 border-t border-border">
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-3">
@@ -834,6 +888,9 @@ const config = ref({
   rd_client_secret: '',
   rd_access_token: '',
   rd_refresh_token: '',
+
+  // TorBox
+  torbox_api_key: '',
   
   // Overseerr
   overseerr_base: '',
@@ -887,6 +944,7 @@ const originalFailedItemsConfig = ref({})
 // Section-specific pending states
 const pendingSections = ref({
   realdebrid: false,
+  torbox: false,
   overseerr: false,
   trakt: false,
   system: false,
@@ -1022,6 +1080,10 @@ const restartSeerrBridgeService = async () => {
 // Helper function to check if a section has changes
 const hasSectionChanges = (section) => {
   switch (section) {
+    case 'torbox':
+      return ['torbox_api_key'].some(key => 
+        config.value[key] !== originalConfig.value[key]
+      )
     case 'realdebrid':
       return ['rd_client_id', 'rd_client_secret', 'rd_access_token', 'rd_refresh_token'].some(key => 
         config.value[key] !== originalConfig.value[key]
@@ -1054,6 +1116,8 @@ const hasSectionChanges = (section) => {
 // Helper function to get section-specific configs
 const getSectionConfigs = (section) => {
   switch (section) {
+    case 'torbox':
+      return ['torbox_api_key']
     case 'realdebrid':
       return ['rd_client_id', 'rd_client_secret', 'rd_access_token', 'rd_refresh_token']
     case 'overseerr':
@@ -1084,7 +1148,7 @@ const loadSettings = async () => {
       
       configs.forEach(config => {
         // DO NOT log actual config values - only log status
-        const sensitiveKeys = ['rd_access_token', 'rd_refresh_token', 'rd_client_id', 'rd_client_secret', 'overseerr_api_key', 'trakt_api_key', 'db_password', 'mysql_root_password']
+        const sensitiveKeys = ['rd_access_token', 'rd_refresh_token', 'rd_client_id', 'rd_client_secret', 'torbox_api_key', 'overseerr_api_key', 'trakt_api_key', 'db_password', 'mysql_root_password']
         const isSensitive = sensitiveKeys.includes(config.config_key)
         const logValue = isSensitive ? '[REDACTED]' : (config.is_encrypted ? '[ENCRYPTED]' : '[VALUE]')
         console.debug(`🔧 Processing config: ${config.config_key} = ${logValue} (type: ${config.config_type}, encrypted: ${config.is_encrypted})`)
@@ -1096,7 +1160,7 @@ const loadSettings = async () => {
         } else if (config.is_encrypted) {
           // For sensitive values, don't store masked values - they would be sent back to backend
           // Only store if it's not a sensitive token that needs to be used for API calls
-          const sensitiveTokens = ['rd_access_token', 'rd_refresh_token', 'rd_client_id', 'rd_client_secret', 'overseerr_api_key', 'trakt_api_key']
+          const sensitiveTokens = ['rd_access_token', 'rd_refresh_token', 'rd_client_id', 'rd_client_secret', 'torbox_api_key', 'overseerr_api_key', 'trakt_api_key']
           if (!sensitiveTokens.includes(config.config_key)) {
             configMap[config.config_key] = config.config_value
           }
@@ -1178,6 +1242,7 @@ const loadSettings = async () => {
                rd_refresh_token: !!statusMap.rd_refresh_token,
                overseerr_base: !!statusMap.overseerr_base,
                overseerr_api_key: !!statusMap.overseerr_api_key,
+               torbox_api_key: !!statusMap.torbox_api_key,
                trakt_api_key: !!statusMap.trakt_api_key
              })
              
@@ -1225,7 +1290,7 @@ const saveSection = async (section) => {
   try {
     let configsToSave = []
     
-    if (['realdebrid', 'overseerr', 'trakt', 'system'].includes(section)) {
+    if (['realdebrid', 'torbox', 'overseerr', 'trakt', 'system'].includes(section)) {
       // Main config section
       const keys = getSectionConfigs(section)
       configsToSave = keys.map(key => ({
@@ -1262,7 +1327,7 @@ const saveSection = async (section) => {
     
     if (response.success) {
       // Update original values to reflect saved state
-      if (['realdebrid', 'overseerr', 'trakt', 'system'].includes(section)) {
+      if (['realdebrid', 'torbox', 'overseerr', 'trakt', 'system'].includes(section)) {
         const keys = getSectionConfigs(section)
         keys.forEach(key => {
           originalConfig.value[key] = config.value[key]
@@ -1629,6 +1694,7 @@ const getConfigDescription = (key) => {
     rd_refresh_token: 'Real-Debrid Refresh Token',
     overseerr_base: 'Overseerr Base URL',
     overseerr_api_key: 'Overseerr API Key',
+    torbox_api_key: 'TorBox API Key',
     trakt_api_key: 'Trakt API Key',
     headless_mode: 'Run browser in headless mode',
     refresh_interval_minutes: 'Background task refresh interval in minutes',
